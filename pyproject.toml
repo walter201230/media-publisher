@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "media-publisher"
+version = "0.1.0"
+description = "media-publisher: 一篇 Markdown，自动适配并发布到多个社交平台"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "loguru==0.7.3",
+  "opencv-python>=4.13.0.92",
+  "patchright==1.58.2",
+  "qrcode==8.2",
+  "requests==2.32.3",
+  "segno>=1.6.6",
+  "python-frontmatter>=1.1.0",
+  "markdownify>=1.2.0",
+  "beautifulsoup4>=4.13.0",
+]
+
+[project.scripts]
+mp = "mp_cli:main"
+
+[tool.uv]
+package = true
+
+[tool.setuptools]
+py-modules = ["conf", "mp_cli"]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["uploaders*", "utils*", "article*", "adapters*", "orchestrator*", "cli*", "diagnose*", "ingest*"]
+
+[tool.setuptools.package-data]
+utils = ["stealth.min.js"]
+"adapters.xiaohongshu" = ["templates/*.html", "templates/sample/*.png"]
+
+[project.urls]
+Homepage = "https://github.com/walter201230/media-publisher"
+Issues = "https://github.com/walter201230/media-publisher/issues"
