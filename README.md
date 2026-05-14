@@ -3,6 +3,8 @@
 **一份 Markdown，自动发布到多个社交平台**——小红书、抖音、快手、视频号、X (Twitter)、B 站。
 
 > ⚠️ 早期开发中，CLI 接口可能变；浏览器自动化方案，无 API 依赖，平台 DOM 改版会导致选择器失效。
+>
+> 🔒 **向 GitHub 提交前必看：[docs/git-safety.md](docs/git-safety.md)**——`cookies/`、`conf.py`、`.env*`、`qrcode.png`、`logs/`、`state/` 等含账号凭证 / 本机配置的目录已默认屏蔽，但 push 前还是要按 checklist 自查。
 
 ```
 article.md  ──→  mp publish  ──┬─→  小红书

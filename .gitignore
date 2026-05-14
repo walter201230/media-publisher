@@ -191,7 +191,32 @@ videoFile
 /uploader/bilibili_uploader/qrcode.png
 
 # === mp 项目补充 ===
-videos/              # 本地素材（视频/图片）
-logs/                # 运行时日志
-mp.egg-info/         # uv pip install -e . 生成
+# 本地素材（视频/图片）
+videos/
+# 运行时日志
+logs/
+# uv pip install -e . 生成
+mp.egg-info/
 .venv/
+# publish_history.jsonl 等运行时状态
+state/
+# dashboard 上传缓存的 md / 素材
+inbox/
+# playwright 运行产物
+test-results/
+
+# === 安全加固：账号/凭证类文件名兜底 ===
+# 不论放在哪个目录，只要名字像 cookie/账号/token，一律拦下
+*cookie*.json
+*account*.json
+*token*.json
+*credential*.json
+*.cookies.json
+.env.*
+*.sqlite
+*.sqlite3
+*.db
+# 各平台扫码登录时缓存的二维码截图
+qrcode.png
+
+# === 在 GitHub 上传前，先看 docs/git-safety.md ===
