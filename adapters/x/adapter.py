@@ -4,8 +4,14 @@ from pathlib import Path
 from typing import Any
 
 from article import Article
+from utils.text import truncate_by_visual_width
 
-from .._common import account_file_for
+from .._common import (
+    account_file_for,
+    make_dry_run_result,
+    make_missing_cookie_result,
+    make_success_result,
+)
 from ..base import PublishResult
 
 NAME = "x"
@@ -19,29 +25,18 @@ def supports(article_type: str) -> bool:
 
 
 def _build_tweet_text(article: Article) -> str:
-    """X 单推 280 字符上限，CJK 算 2。这里保守取 title + desc 拼接后截断。"""
+    """X 单推 280 字符上限，CJK 按 2 计权。取 title + body + tags 拼接后截断。"""
     parts: list[str] = []
     if article.title:
         parts.append(article.title)
     body = article.desc or article.content_md.strip()
-    # 把 Markdown 简化成纯文本（去 # 与 list 标记）
+    # 把 Markdown 简化成纯文本（去 # 与多余空行）
     body = body.replace("#", "").replace("\n\n", "\n")
     if body:
         parts.append(body)
     if article.tags:
         parts.append(" ".join(f"#{t}" for t in article.tags))
-    text = "\n".join(parts).strip()
-    # 简化截断：CJK 占 2，ASCII 占 1
-    out: list[str] = []
-    weight = 0
-    for ch in text:
-        w = 2 if ord(ch) > 0x7F else 1
-        if weight + w > MAX_TEXT_LEN:
-            out.append("…")
-            break
-        out.append(ch)
-        weight += w
-    return "".join(out)
+    return truncate_by_visual_width("\n".join(parts).strip(), MAX_TEXT_LEN)
 
 
 async def adapt(article: Article, output_dir: Path) -> dict[str, Any]:
@@ -59,27 +54,20 @@ async def adapt(article: Article, output_dir: Path) -> dict[str, Any]:
 
 
 async def publish(payload: dict, *, dry_run: bool, base_dir: Path) -> PublishResult:
-    artifacts = list(payload.get("image_paths") or [])
-
     if dry_run:
-        return PublishResult(
-            platform=NAME,
-            success=True,
-            message=f"dry-run：已生成 payload（text={len(payload['text'])} 字符，图 {len(artifacts)} 张）",
-            payload=payload,
-            artifacts=artifacts,
+        msg = (
+            f"dry-run：已生成 payload（text={len(payload['text'])} 字符，"
+            f"图 {len(payload.get('image_paths') or [])} 张）"
         )
+        return make_dry_run_result(NAME, payload, message=msg)
 
     account_file = account_file_for(base_dir, NAME, payload["account"])
     if not account_file.exists():
-        return PublishResult(
-            platform=NAME,
-            success=False,
-            message=(
-                f"找不到 cookie：{account_file}\n"
-                f"   先跑 `mp x login --account {payload['account']}` 完成登录"
-            ),
-            payload=payload,
+        return make_missing_cookie_result(
+            NAME,
+            payload,
+            account_file,
+            login_hint=f"先跑 `mp x login --account {payload['account']}` 完成登录",
         )
 
     from uploaders.x_uploader.main import X_PUBLISH_STRATEGY_IMMEDIATE, XTweet
@@ -92,10 +80,4 @@ async def publish(payload: dict, *, dry_run: bool, base_dir: Path) -> PublishRes
         publish_strategy=X_PUBLISH_STRATEGY_IMMEDIATE,
     )
     await app.x_upload_tweet()
-    return PublishResult(
-        platform=NAME,
-        success=True,
-        message="发推完成",
-        payload=payload,
-        artifacts=artifacts,
-    )
+    return make_success_result(NAME, payload, message="发推完成")

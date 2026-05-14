@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
@@ -10,6 +11,8 @@ from article import Article
 from conf import BASE_DIR
 
 from .result import PublishResult
+
+logger = logging.getLogger(__name__)
 
 DRY_RUN_DIR_BASE = Path.home() / ".cache" / "mp" / "dry-run"
 
@@ -91,11 +94,20 @@ async def publish(
         try:
             payload = await adapter.adapt(article, output_dir=work_dir / platform)
             result = await adapter.publish(payload, dry_run=dry_run, base_dir=base_dir)
-        except Exception as exc:
+        except (ValueError, KeyError, FileNotFoundError) as exc:
+            # 业务错误：payload 校验失败、缺字段、文件路径不存在等。用户能看懂，不打堆栈。
             result = PublishResult(
                 platform=platform,
                 success=False,
                 message=f"适配/发布失败：{exc}",
+            )
+        except Exception as exc:  # noqa: BLE001 — 编排器要保证单平台失败不阻断其它平台
+            # 预期外异常（浏览器超时、上游 uploader bug 等）。打完整堆栈到日志，对外只暴露摘要。
+            logger.exception("[%s] 适配/发布预期外异常", platform)
+            result = PublishResult(
+                platform=platform,
+                success=False,
+                message=f"适配/发布异常（{type(exc).__name__}）：{exc}",
             )
         results.append(result)
     return results

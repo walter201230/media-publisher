@@ -5,11 +5,19 @@ from typing import Any
 
 from article import Article
 
-from .._common import account_file_for, build_note_text
+from .._common import (
+    account_file_for,
+    build_note_payload,
+    build_video_payload,
+    make_dry_run_result,
+    make_missing_cookie_result,
+    make_success_result,
+)
 from ..base import PublishResult
 
 NAME = "kuaishou"
 SUPPORTED_TYPES = {"note", "video", "article"}
+_MISSING_MEDIA_HINT = "快手图文要求 media 至少一张图片（暂不自动渲染卡片）"
 
 
 def supports(article_type: str) -> bool:
@@ -19,58 +27,26 @@ def supports(article_type: str) -> bool:
 async def adapt(article: Article, output_dir: Path) -> dict[str, Any]:
     if not supports(article.type):
         raise ValueError(f"快手不支持的 type: {article.type}")
-
     if article.type == "video":
-        if not article.media:
-            raise ValueError("视频文章 media 不能为空")
-        return {
-            "kind": "video",
-            "title": article.title,
-            "file_path": str(article.media[0]),
-            "tags": list(article.tags),
-            "thumbnail_path": str(article.cover) if article.cover else None,
-            "desc": article.desc or "",
-            "schedule": article.schedule,
-            "account": article.account,
-        }
-
-    if not article.media:
-        raise ValueError("快手图文要求 media 至少一张图片（暂不自动渲染卡片）")
-    return {
-        "kind": "note",
-        "title": article.title,
-        "image_paths": [str(p) for p in article.media],
-        "note": build_note_text(article),
-        "tags": list(article.tags),
-        "schedule": article.schedule,
-        "account": article.account,
-    }
+        return build_video_payload(article, platform_label="快手")
+    return build_note_payload(
+        article,
+        platform_label="快手",
+        missing_media_hint=_MISSING_MEDIA_HINT,
+    )
 
 
 async def publish(payload: dict, *, dry_run: bool, base_dir: Path) -> PublishResult:
-    artifacts = list(payload.get("image_paths") or [])
-    if payload.get("file_path"):
-        artifacts.append(payload["file_path"])
-
     if dry_run:
-        return PublishResult(
-            platform=NAME,
-            success=True,
-            message="dry-run：已生成 payload，未真实发布",
-            payload=payload,
-            artifacts=artifacts,
-        )
+        return make_dry_run_result(NAME, payload)
 
     account_file = account_file_for(base_dir, NAME, payload["account"])
     if not account_file.exists():
-        return PublishResult(
-            platform=NAME,
-            success=False,
-            message=(
-                f"找不到 cookie：{account_file}\n"
-                f"   先跑 `mp kuaishou login --account {payload['account']}`"
-            ),
-            payload=payload,
+        return make_missing_cookie_result(
+            NAME,
+            payload,
+            account_file,
+            login_hint=f"先跑 `mp kuaishou login --account {payload['account']}`",
         )
 
     from uploaders.ks_uploader.main import (
@@ -108,10 +84,4 @@ async def publish(payload: dict, *, dry_run: bool, base_dir: Path) -> PublishRes
         )
         await app.main()
 
-    return PublishResult(
-        platform=NAME,
-        success=True,
-        message="发布完成",
-        payload=payload,
-        artifacts=artifacts,
-    )
+    return make_success_result(NAME, payload)
